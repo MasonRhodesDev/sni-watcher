@@ -1,6 +1,6 @@
 [package]
 name = "sni-watcher"
-version = "0.3.1"
+version = "0.3.2"
 edition = "2021"
 description = "A standalone StatusNotifierWatcher daemon so the system-tray registry survives bar restarts"
 license = "MIT"

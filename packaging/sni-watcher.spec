@@ -4,7 +4,7 @@
 %bcond_without check
 
 Name:           sni-watcher
-Version:        0.3.1
+Version:        0.3.2
 Release:        1%{?dist}
 Summary:        Standalone StatusNotifierWatcher daemon for a persistent system tray
 License:        MIT
@@ -68,6 +68,12 @@ install -Dpm0644 dist/org.kde.StatusNotifierWatcher.service %{buildroot}%{_datad
 %{_datadir}/dbus-1/services/org.kde.StatusNotifierWatcher.service
 
 %changelog
+* Tue Dec 29 2026 Mason Rhodes <mrhodesdev@gmail.com> - 0.3.2-1
+- Security update of the D-Bus library (zbus 6.10.0, RUSTSEC-2026-0740).
+- No new features and no settings to change. The upgrade does not restart the
+  running watcher. The new version takes over at the next login or with the
+  restart recipe in README.md.
+
 * Mon Dec 28 2026 Mason Rhodes <mrhodesdev@gmail.com> - 0.3.1-1
 - Security update of the D-Bus library (zbus 6.9.0, RUSTSEC-2026-0724).
   Before, another program in the same session could make the watcher stop
