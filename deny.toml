@@ -5,6 +5,7 @@
 [advisories]
 version = 2
 yanked = "deny"
+unsound = "all"
 # Add RUSTSEC IDs here (with a justifying comment) only if an advisory is
 # confirmed not to affect us and a fix isn't yet available.
 ignore = []
