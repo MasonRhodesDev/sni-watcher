@@ -95,9 +95,9 @@ the new instance and Electron apps keep their icons.
 
 ## Install
 
-Packaged install only (Arch / Fedora COPR). The binary is built with `cargo
+Packaged install only (Arch / Fedora COPR / Nix). The binary is built with `cargo
 build --release`; the user unit and preset are installed from `dist/` by the
-PKGBUILD / spec.
+PKGBUILD / spec / flake.
 
 **Arch** — add the `[mason]` repo to `/etc/pacman.conf`, then install:
 
@@ -119,7 +119,42 @@ sudo dnf copr enable solaris765/sni-watcher
 sudo dnf install sni-watcher
 ```
 
-Then enable the service:
+**Nix**
+
+The repo is a flake for x86_64-linux and aarch64-linux.
+
+```sh
+nix profile install github:MasonRhodesDev/sni-watcher
+systemctl --user enable --now ~/.nix-profile/share/systemd/user/sni-watcher.service
+```
+
+The second command replaces the `systemctl --user enable` step below. It names
+the unit by path because systemd does not search a Nix profile on every system.
+
+A flake consumer can use `packages.<system>.default` or `overlays.default`.
+
+On NixOS, add the package like this. `sni-watcher` is the name of the flake input.
+
+```nix
+{ pkgs, inputs, ... }:
+let
+  sni-watcher = inputs.sni-watcher.packages.${pkgs.stdenv.hostPlatform.system}.default;
+in
+{
+  systemd.packages = [ sni-watcher ];
+  services.dbus.packages = [ sni-watcher ];
+  systemd.user.services.sni-watcher.wantedBy = [ "graphical-session-pre.target" ];
+}
+```
+
+The `wantedBy` line is needed because NixOS ignores the `[Install]` section and
+the preset of packaged units. It replaces the `systemctl --user enable` step
+below.
+
+`nix develop` gives the toolchain. `nix flake check` builds the package and runs
+the tests.
+
+Then, on Arch and Fedora, enable the service:
 
 ```sh
 systemctl --user enable --now sni-watcher.service
