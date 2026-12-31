@@ -95,9 +95,9 @@ the new instance and Electron apps keep their icons.
 
 ## Install
 
-Packaged install only (Arch / Fedora COPR). The binary is built with `cargo
+Packaged install only (Arch / Fedora COPR / Nix). The binary is built with `cargo
 build --release`; the user unit and preset are installed from `dist/` by the
-PKGBUILD / spec.
+PKGBUILD / spec / flake.
 
 **Arch** — add the `[mason]` repo to `/etc/pacman.conf`, then install:
 
@@ -119,7 +119,48 @@ sudo dnf copr enable solaris765/sni-watcher
 sudo dnf install sni-watcher
 ```
 
-Then enable the service:
+**Nix**
+
+The repo is a flake for x86_64-linux and aarch64-linux.
+
+```sh
+nix profile install github:MasonRhodesDev/sni-watcher
+mkdir -p ~/.config/systemd/user/graphical-session-pre.target.wants
+ln -sf ~/.nix-profile/share/systemd/user/sni-watcher.service ~/.config/systemd/user/sni-watcher.service
+ln -sf ../sni-watcher.service ~/.config/systemd/user/graphical-session-pre.target.wants/sni-watcher.service
+systemctl --user daemon-reload
+systemctl --user start sni-watcher.service
+```
+
+The links replace the `systemctl --user enable` step below. They go through
+`~/.nix-profile`, so after `nix profile upgrade` the next login starts the new
+version. `systemctl enable` can link to the store path of one version instead,
+and that link breaks when Nix collects the old version.
+
+A flake consumer can use `packages.<system>.default` or `overlays.default`.
+
+On NixOS, add the package like this. `sni-watcher` is the name of the flake input.
+
+```nix
+{ pkgs, inputs, ... }:
+let
+  sni-watcher = inputs.sni-watcher.packages.${pkgs.stdenv.hostPlatform.system}.default;
+in
+{
+  systemd.packages = [ sni-watcher ];
+  services.dbus.packages = [ sni-watcher ];
+  systemd.user.services.sni-watcher.wantedBy = [ "graphical-session-pre.target" ];
+}
+```
+
+The `wantedBy` line is needed because NixOS ignores the `[Install]` section and
+the preset of packaged units. It replaces the `systemctl --user enable` step
+below.
+
+`nix develop` gives the toolchain. `nix flake check` builds the package and runs
+the tests.
+
+Then, on Arch and Fedora, enable the service:
 
 ```sh
 systemctl --user enable --now sni-watcher.service
