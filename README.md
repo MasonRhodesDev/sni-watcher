@@ -125,11 +125,17 @@ The repo is a flake for x86_64-linux and aarch64-linux.
 
 ```sh
 nix profile install github:MasonRhodesDev/sni-watcher
-systemctl --user enable --now ~/.nix-profile/share/systemd/user/sni-watcher.service
+mkdir -p ~/.config/systemd/user/graphical-session-pre.target.wants
+ln -sf ~/.nix-profile/share/systemd/user/sni-watcher.service ~/.config/systemd/user/sni-watcher.service
+ln -sf ../sni-watcher.service ~/.config/systemd/user/graphical-session-pre.target.wants/sni-watcher.service
+systemctl --user daemon-reload
+systemctl --user start sni-watcher.service
 ```
 
-The second command replaces the `systemctl --user enable` step below. It names
-the unit by path because systemd does not search a Nix profile on every system.
+The links replace the `systemctl --user enable` step below. They go through
+`~/.nix-profile`, so after `nix profile upgrade` the next login starts the new
+version. `systemctl enable` can link to the store path of one version instead,
+and that link breaks when Nix collects the old version.
 
 A flake consumer can use `packages.<system>.default` or `overlays.default`.
 
