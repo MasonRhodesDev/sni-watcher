@@ -12,11 +12,13 @@
 //!
 //! Spec: https://www.freedesktop.org/wiki/Specifications/StatusNotifierItem/StatusNotifierWatcher/
 
+use std::convert::Infallible;
 use std::sync::Mutex;
 
 use anyhow::{Context, Result};
 use futures_util::StreamExt;
 use std::path::PathBuf;
+use tokio::signal::unix::{signal, SignalKind};
 use zbus::fdo::{DBusProxy, RequestNameFlags, RequestNameReply};
 use zbus::message::Header;
 use zbus::names::WellKnownName;
@@ -307,13 +309,34 @@ async fn handle_name_lost(
 
 #[tokio::main]
 async fn main() -> Result<()> {
+    init_logging();
+
+    let mut sigterm = signal(SignalKind::terminate()).context("failed to listen for SIGTERM")?;
+    let mut sigint = signal(SignalKind::interrupt()).context("failed to listen for SIGINT")?;
+
+    tokio::select! {
+        result = serve() => result.map(|never| match never {}),
+        _ = sigterm.recv() => {
+            tracing::info!("SIGTERM received, shutting down");
+            Ok(())
+        }
+        _ = sigint.recv() => {
+            tracing::info!("SIGINT received, shutting down");
+            Ok(())
+        }
+    }
+}
+
+fn init_logging() {
     tracing_subscriber::fmt()
         .with_env_filter(
             tracing_subscriber::EnvFilter::try_from_default_env()
                 .unwrap_or_else(|_| tracing_subscriber::EnvFilter::new("info")),
         )
         .init();
+}
 
+async fn serve() -> Result<Infallible> {
     let name = WellKnownName::try_from(WATCHER_NAME).context("invalid well-known name")?;
 
     // zbus 6 defers the session address lookup to build(), so one context
@@ -401,33 +424,25 @@ async fn main() -> Result<()> {
 
     tracing::info!(restored = restored_entries.len(), "ready");
 
-    loop {
-        tokio::select! {
-            _ = tokio::signal::ctrl_c() => {
-                tracing::info!("shutting down");
-                break;
+    while let Some(signal) = name_changes.next().await {
+        let args = match signal.args() {
+            Ok(args) => args,
+            Err(err) => {
+                tracing::warn!(%err, "could not parse NameOwnerChanged");
+                continue;
             }
-            Some(signal) = name_changes.next() => {
-                let args = match signal.args() {
-                    Ok(args) => args,
-                    Err(err) => {
-                        tracing::warn!(%err, "could not parse NameOwnerChanged");
-                        continue;
-                    }
-                };
-                // A non-empty new owner means the name was *acquired*, not lost.
-                if args.new_owner.is_some() {
-                    continue;
-                }
-                let gone = args.name.to_string();
-                if let Err(err) = handle_name_lost(&iface_ref, &gone).await {
-                    tracing::warn!(%err, name = %gone, "failed to handle a lost name");
-                }
-            }
+        };
+        // A non-empty new owner means the name was *acquired*, not lost.
+        if args.new_owner.is_some() {
+            continue;
+        }
+        let gone = args.name.to_string();
+        if let Err(err) = handle_name_lost(&iface_ref, &gone).await {
+            tracing::warn!(%err, name = %gone, "failed to handle a lost name");
         }
     }
 
-    Ok(())
+    anyhow::bail!("lost the D-Bus connection")
 }
 
 #[cfg(test)]

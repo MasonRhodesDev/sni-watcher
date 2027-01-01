@@ -14,6 +14,9 @@ Source1:        %{name}-%{version}-vendor.tar.xz
 
 BuildRequires:  cargo-rpm-macros >= 24
 BuildRequires:  systemd-rpm-macros
+%if %{with check}
+BuildRequires:  dbus-daemon
+%endif
 Requires:       systemd
 %{?systemd_requires}
 
