@@ -126,16 +126,27 @@ The repo is a flake for x86_64-linux and aarch64-linux.
 ```sh
 nix profile install github:MasonRhodesDev/sni-watcher
 mkdir -p ~/.config/systemd/user/graphical-session-pre.target.wants
-ln -sf ~/.nix-profile/share/systemd/user/sni-watcher.service ~/.config/systemd/user/sni-watcher.service
-ln -sf ../sni-watcher.service ~/.config/systemd/user/graphical-session-pre.target.wants/sni-watcher.service
-systemctl --user daemon-reload
-systemctl --user start sni-watcher.service
+ls ~/.nix-profile/share/systemd/user/sni-watcher.service &&
+    ln -s ~/.nix-profile/share/systemd/user/sni-watcher.service ~/.config/systemd/user/ &&
+    ln -s ../sni-watcher.service ~/.config/systemd/user/graphical-session-pre.target.wants/ &&
+    systemctl --user daemon-reload &&
+    systemctl --user start sni-watcher.service
 ```
 
-The links replace the `systemctl --user enable` step below. They go through
-`~/.nix-profile`, so after `nix profile upgrade` the next login starts the new
-version. `systemctl enable` can link to the store path of one version instead,
-and that link breaks when Nix collects the old version.
+The links replace the `systemctl --user enable` step below, which can link to
+the store path of one version instead.
+
+If `ls` finds no file, your profile is in another place. With
+`use-xdg-base-directories`, it is `~/.local/state/nix/profile`. Use that path in
+both lines.
+
+If `ln` says that a file exists, the commands stop and keep your file. Move it
+away, then run the commands again from that `ln` line.
+
+The links follow the profile. After `nix profile upgrade`, and before you
+collect garbage, run `systemctl --user daemon-reload`. The new version then
+starts when the service next starts. To change to it at once, see
+[Restarting the watcher](#restarting-the-watcher-read-before-you-do).
 
 A flake consumer can use `packages.<system>.default` or `overlays.default`.
 
