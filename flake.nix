@@ -16,6 +16,7 @@
         {
           lib,
           rustPlatform,
+          dbus,
         }:
         rustPlatform.buildRustPackage {
           pname = "sni-watcher";
@@ -27,6 +28,7 @@
               ./Cargo.toml
               ./Cargo.lock
               ./src
+              ./tests
               ./dist
               ./README.md
               ./LICENSE
@@ -34,6 +36,8 @@
           };
 
           cargoLock.lockFile = ./Cargo.lock;
+
+          nativeCheckInputs = [ dbus ];
 
           postInstall = ''
             install -Dm644 dist/sni-watcher.service $out/lib/systemd/user/sni-watcher.service
